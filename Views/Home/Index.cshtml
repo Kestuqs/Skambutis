@@ -1,0 +1,274 @@
+﻿@model IEnumerable<SmsScheduler.Models.ScheduleItem>
+
+@{
+    ViewData["Title"] = "Vairuotojų tvarkaraštis";
+    var issiusta = Model.Count(x => x.Status == SmsScheduler.Enums.ScheduleStatus.Sent);
+    var laukia = Model.Count(x => x.Status == SmsScheduler.Enums.ScheduleStatus.Pending);
+    var klaidu = Model.Count(x => x.Status == SmsScheduler.Enums.ScheduleStatus.Failed);
+}
+
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css">
+
+<div class="container mt-4">
+
+    <!-- Antraštė -->
+    <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
+        <h3 class="text-primary fw-bold mb-0">
+            <i class="bi bi-bus-front"></i> Vairuotojų tvarkaraštis
+        </h3>
+        <div class="d-flex gap-2 flex-wrap">
+            <a asp-action="Search" class="btn btn-outline-primary">
+                <i class="bi bi-search"></i> Ieškoti vairuotojo
+            </a>
+            <a asp-action="Import" class="btn btn-success">
+                <i class="bi bi-file-earmark-excel"></i> Įkelti Excel
+            </a>
+            <a asp-action="Create" class="btn btn-outline-primary">
+                <i class="bi bi-person-plus"></i> Pridėti rankiniu būdu
+            </a>
+        </div>
+    </div>
+
+    <!-- Pranešimas -->
+    @if (TempData["Pranešimas"] != null)
+    {
+        <div class="alert alert-success alert-dismissible fade show mb-3">
+            @TempData["Pranešimas"]
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+    }
+
+    <!-- Statistika -->
+    @if (Model.Any())
+    {
+        <div class="row g-3 mb-4">
+            <div class="col-6 col-md-3">
+                <div class="card text-center py-3 border-0 bg-light">
+                    <div class="fs-3 fw-bold text-primary">@Model.Count()</div>
+                    <div class="small text-muted">Viso</div>
+                </div>
+            </div>
+            <div class="col-6 col-md-3">
+                <div class="card text-center py-3 border-0" style="background:#fff8e1">
+                    <div class="fs-3 fw-bold text-warning">@laukia</div>
+                    <div class="small text-muted">Laukia</div>
+                </div>
+            </div>
+            <div class="col-6 col-md-3">
+                <div class="card text-center py-3 border-0" style="background:#e8f5e9">
+                    <div class="fs-3 fw-bold text-success">@issiusta</div>
+                    <div class="small text-muted">Išsiųsta</div>
+                </div>
+            </div>
+            <div class="col-6 col-md-3">
+                <div class="card text-center py-3 border-0" style="background:#fce4ec">
+                    <div class="fs-3 fw-bold text-danger">@klaidu</div>
+                    <div class="small text-muted">Klaidos</div>
+                </div>
+            </div>
+        </div>
+    }
+
+    <!-- Tuščia būsena -->
+    @if (!Model.Any())
+    {
+        <div class="card text-center py-5">
+            <div class="card-body">
+                <i class="bi bi-inbox display-4 text-muted d-block mb-3"></i>
+                <div class="fw-bold fs-5 text-muted">Nėra įrašų</div>
+                <div class="mt-3 d-flex gap-2 justify-content-center">
+                    <a asp-action="Import" class="btn btn-success">
+                        <i class="bi bi-file-earmark-excel"></i> Įkelti Excel
+                    </a>
+                    <a asp-action="Create" class="btn btn-outline-primary">
+                        <i class="bi bi-plus-circle"></i> Pridėti
+                    </a>
+                </div>
+            </div>
+        </div>
+    }
+    else
+    {
+        <!-- Veiksmų juosta -->
+        <div class="card mb-3 border-0 shadow-sm">
+            <div class="card-body py-3 d-flex flex-wrap gap-2 align-items-center">
+
+                <button type="button" class="btn btn-outline-secondary btn-sm"
+                        onclick="toggleAll(true)">
+                    <i class="bi bi-check-all"></i> Pasirinkti visus
+                </button>
+                <button type="button" class="btn btn-outline-secondary btn-sm"
+                        onclick="toggleAll(false)">
+                    <i class="bi bi-x"></i> Atžymėti
+                </button>
+
+                <div class="vr"></div>
+
+                <form asp-action="SendAll" method="post" class="d-inline">
+                    <button type="submit" class="btn btn-warning btn-sm fw-bold"
+                            onclick="return confirm('Siųsti SMS visiems @laukia laukiantiems?')">
+                        <i class="bi bi-send-fill"></i> Siųsti visus laukiančius (@laukia)
+                    </button>
+                </form>
+
+                <form asp-action="SendSelected" method="post"
+                      id="sendSelectedForm" class="d-inline">
+                    <div id="sendHiddenInputs"></div>
+                    <button type="submit" id="sendSelectedBtn"
+                            class="btn btn-primary btn-sm" disabled>
+                        <i class="bi bi-send"></i>
+                        Siųsti pasirinktus (<span id="selCount">0</span>)
+                    </button>
+                </form>
+
+                <form asp-action="DeleteSelected" method="post"
+                      id="deleteSelectedForm" class="d-inline">
+                    <div id="deleteHiddenInputs"></div>
+                    <button type="submit" id="deleteSelectedBtn"
+                            class="btn btn-danger btn-sm" disabled
+                            onclick="return confirm('Ištrinti pasirinktus įrašus?')">
+                        <i class="bi bi-trash"></i>
+                        Ištrinti pasirinktus (<span id="delCount">0</span>)
+                    </button>
+                </form>
+
+                <form asp-action="DeleteAll" method="post" class="d-inline">
+                    <button type="submit" class="btn btn-danger btn-sm fw-bold"
+                            onclick="return confirm('Ištrinti VISUS įrašus? Šio veiksmo negalima atšaukti.')">
+                        <i class="bi bi-trash-fill"></i> Ištrinti visus
+                    </button>
+                </form>
+
+            </div>
+        </div>
+
+        <!-- Lentelė -->
+        <div class="card shadow-sm border-0">
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead class="table-light text-secondary text-uppercase small">
+                        <tr>
+                            <th class="ps-3" style="width:44px;">
+                                <input type="checkbox" id="checkAll"
+                                       onchange="toggleAll(this.checked)" />
+                            </th>
+                            <th style="width:140px;">Telefonas</th>
+                            <th>Žinutė</th>
+                            <th style="width:130px;">Statusas</th>
+                            <th class="text-end pe-3" style="width:100px;">Veiksmai</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var item in Model)
+                        {
+                            <tr>
+                                <td class="ps-3">
+                                    <input type="checkbox"
+                                           class="row-check"
+                                           value="@item.Id"
+                                           onchange="updateSelected()" />
+                                </td>
+                                <td class="font-monospace fw-bold small">
+                                    @item.PhoneNumber
+                                </td>
+                                <td class="small text-muted"
+                                    style="max-width:500px; white-space:nowrap;
+                                    overflow:hidden; text-overflow:ellipsis;"
+                                    title="@item.SmsText">
+                                    @item.SmsText
+                                </td>
+                                <td>
+                                    @switch (item.Status)
+                                    {
+                                        case SmsScheduler.Enums.ScheduleStatus.Sent:
+                                            <span class="badge rounded-pill bg-success-subtle text-success border border-success">
+                                                <i class="bi bi-check2"></i> Išsiųsta @item.SentAt?.ToString("HH:mm")
+                                            </span>
+                                            break;
+                                        case SmsScheduler.Enums.ScheduleStatus.Failed:
+                                            <span class="badge rounded-pill bg-danger-subtle text-danger border border-danger">
+                                                <i class="bi bi-x-circle"></i> Klaida
+                                            </span>
+                                            break;
+                                        default:
+                                            <span class="badge rounded-pill bg-warning-subtle text-warning-emphasis border border-warning">
+                                                <i class="bi bi-clock"></i> Laukia
+                                            </span>
+                                            break;
+                                    }
+                                </td>
+                                <td class="text-end pe-3">
+                                    <div class="d-flex justify-content-end align-items-center gap-1">
+
+                                        @if (item.Status == SmsScheduler.Enums.ScheduleStatus.Pending ||
+                                             item.Status == SmsScheduler.Enums.ScheduleStatus.Failed)
+                                        {
+                                            <form asp-action="SendSms" method="post">
+                                                <input type="hidden" name="id" value="@item.Id" />
+                                                <button type="submit"
+                                                        class="btn btn-primary btn-sm rounded-pill px-3"
+                                                        title="Siųsti SMS">
+                                                    <i class="bi bi-send"></i>
+                                                </button>
+                                            </form>
+                                        }
+
+                                        <form asp-action="Delete" method="post">
+                                            <input type="hidden" name="id" value="@item.Id" />
+                                            <button type="submit"
+                                                    class="btn btn-outline-danger btn-sm rounded-pill px-3"
+                                                    onclick="return confirm('Ištrinti?')"
+                                                    title="Ištrinti">
+                                                <i class="bi bi-trash"></i>
+                                            </button>
+                                        </form>
+
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    }
+
+</div>
+
+<script>
+    function updateSelected() {
+        const checks = document.querySelectorAll('.row-check:checked');
+        const count  = checks.length;
+
+        document.getElementById('selCount').textContent       = count;
+        document.getElementById('delCount').textContent       = count;
+        document.getElementById('sendSelectedBtn').disabled   = count === 0;
+        document.getElementById('deleteSelectedBtn').disabled = count === 0;
+
+        const sendDiv   = document.getElementById('sendHiddenInputs');
+        const deleteDiv = document.getElementById('deleteHiddenInputs');
+        sendDiv.innerHTML   = '';
+        deleteDiv.innerHTML = '';
+
+        checks.forEach(c => {
+            const s = document.createElement('input');
+            s.type  = 'hidden';
+            s.name  = 'selectedIds';
+            s.value = c.value;
+            sendDiv.appendChild(s);
+
+            const d = document.createElement('input');
+            d.type  = 'hidden';
+            d.name  = 'selectedIds';
+            d.value = c.value;
+            deleteDiv.appendChild(d);
+        });
+    }
+
+    function toggleAll(checked) {
+        document.querySelectorAll('.row-check').forEach(c => c.checked = checked);
+        const ca = document.getElementById('checkAll');
+        if (ca) ca.checked = checked;
+        updateSelected();
+    }
+</script>

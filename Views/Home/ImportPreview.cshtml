@@ -1,0 +1,176 @@
+﻿@model IEnumerable<SmsScheduler.Models.ScheduleItem>
+
+@{
+    ViewData["Title"] = "Peržiūra prieš siuntimą";
+    var klaidos = ViewBag.Klaidos as string[] ?? Array.Empty<string>();
+    var importuota = (int)(ViewBag.ImportuotaKiek ?? 0);
+}
+
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css">
+
+<div class="container mt-4">
+
+    <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
+        <div>
+            <h4 class="mb-0 fw-bold text-primary">
+                <i class="bi bi-eye"></i> Peržiūra prieš siuntimą
+            </h4>
+            <div class="text-muted small mt-1">
+                Importuota: <strong>@importuota</strong> |
+                Laukia siuntimo: <strong>@Model.Count()</strong>
+            </div>
+        </div>
+        <div class="d-flex gap-2">
+            <a asp-action="Import" class="btn btn-outline-secondary btn-sm">
+                <i class="bi bi-upload"></i> Įkelti naują failą
+            </a>
+            <a asp-action="Index" class="btn btn-outline-secondary btn-sm">
+                <i class="bi bi-list"></i> Visi įrašai
+            </a>
+        </div>
+    </div>
+
+    @if (klaidos.Length > 0)
+    {
+        <div class="alert alert-warning border-0 shadow-sm mb-3">
+            <i class="bi bi-exclamation-triangle"></i> @klaidos[0]
+        </div>
+    }
+
+    @if (TempData["Pranešimas"] != null)
+    {
+        <div class="alert alert-success border-0 shadow-sm mb-3">
+            @TempData["Pranešimas"]
+        </div>
+    }
+
+    @if (!Model.Any())
+    {
+        <div class="card border-0 shadow-sm text-center py-5">
+            <i class="bi bi-check2-circle display-4 text-success d-block mb-3"></i>
+            <div class="fw-bold fs-5">Visos žinutės išsiųstos!</div>
+            <a asp-action="Index" class="btn btn-primary mt-3">Peržiūrėti istoriją</a>
+        </div>
+    }
+    else
+    {
+        <div class="card border-0 shadow-sm mb-3">
+            <div class="card-body py-3">
+                <div class="d-flex align-items-center gap-3 flex-wrap">
+
+                    <form asp-action="SendAll" method="post" class="d-inline">
+                        <button type="submit" class="btn btn-success fw-bold"
+                                onclick="return confirm('Siųsti SMS VISIEMS @Model.Count() vairuotojams?')">
+                            <i class="bi bi-send-fill"></i> Siųsti visus (@Model.Count())
+                        </button>
+                    </form>
+
+                    <form asp-action="SendSelected" method="post" id="sendSelectedForm" class="d-inline">
+                        <div id="selectedHiddenInputs"></div>
+                        <button type="submit" id="sendSelectedBtn"
+                                class="btn btn-outline-primary" disabled>
+                            <i class="bi bi-send"></i> Siųsti pasirinktus (<span id="selCount">0</span>)
+                        </button>
+                    </form>
+
+                    <button class="btn btn-outline-secondary btn-sm" onclick="toggleAll(true)">
+                        <i class="bi bi-check-all"></i> Pasirinkti visus
+                    </button>
+                    <button class="btn btn-outline-secondary btn-sm" onclick="toggleAll(false)">
+                        <i class="bi bi-x"></i> Atžymėti
+                    </button>
+
+                </div>
+            </div>
+        </div>
+
+        <div class="card shadow-sm border-0">
+            <div class="card-body p-0">
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0">
+                        <thead class="table-light text-secondary text-uppercase small">
+                            <tr>
+                                <th class="ps-3" style="width:44px;">
+                                    <input type="checkbox" id="checkAll"
+                                           onchange="toggleAll(this.checked)" />
+                                </th>
+                                <th>Vairuotojas</th>
+                                <th>Telefonas</th>
+                                <th>Maršrutas</th>
+                                <th>Kryptis</th>
+                                <th>Laikas</th>
+                                <th>Žinutė (preview)</th>
+                                <th class="text-end pe-3">Veiksmai</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var item in Model)
+                            {
+                                <tr>
+                                    <td class="ps-3">
+                                        <input type="checkbox"
+                                               class="row-check"
+                                               value="@item.Id"
+                                               onchange="updateSelected()" />
+                                    </td>
+                                    <td class="fw-bold">@item.DriverName</td>
+                                    <td class="font-monospace small text-muted">@item.PhoneNumber</td>
+                                    <td>
+                                        <span class="badge bg-primary-subtle text-primary border border-primary-subtle">
+                                            @item.RouteNumber
+                                        </span>
+                                    </td>
+                                    <td class="small text-muted">@item.Direction</td>
+                                    <td class="small">
+                                        <strong>@item.WorkStart.ToString("HH:mm")</strong>
+                                        <div class="text-muted">@item.WorkStart.ToString("yyyy-MM-dd")</div>
+                                    </td>
+                                    <td class="small text-muted fst-italic"
+                                        style="max-width:220px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
+                                        Labas @item.DriverName, tavo maršrutas @item.RouteNumber
+                                        kryptimi @item.Direction prasideda @item.WorkStart.ToString("HH:mm").
+                                    </td>
+                                    <td class="text-end pe-3">
+                                        <form asp-action="SendSms" method="post" class="d-inline">
+                                            <input type="hidden" name="id" value="@item.Id" />
+                                            <button type="submit" class="btn btn-primary btn-sm rounded-pill px-3">
+                                                <i class="bi bi-send"></i> Siųsti
+                                            </button>
+                                        </form>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    }
+</div>
+
+<script>
+    function updateSelected() {
+        const checks = document.querySelectorAll('.row-check:checked');
+        const count  = checks.length;
+
+        document.getElementById('selCount').textContent     = count;
+        document.getElementById('sendSelectedBtn').disabled = count === 0;
+
+        const container = document.getElementById('selectedHiddenInputs');
+        container.innerHTML = '';
+        checks.forEach(c => {
+            const inp = document.createElement('input');
+            inp.type  = 'hidden';
+            inp.name  = 'selectedIds';
+            inp.value = c.value;
+            container.appendChild(inp);
+        });
+    }
+
+    function toggleAll(checked) {
+        document.querySelectorAll('.row-check').forEach(c => c.checked = checked);
+        const ca = document.getElementById('checkAll');
+        if (ca) ca.checked = checked;
+        updateSelected();
+    }
+</script>

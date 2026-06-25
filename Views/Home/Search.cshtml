@@ -1,0 +1,144 @@
+﻿@model IEnumerable<SmsScheduler.Models.ScheduleItem>
+
+@{
+    ViewData["Title"] = "Vairuotojo paieška";
+    var query = ViewData["Query"] as string;
+    var atlikta = query != null;
+}
+
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css">
+
+<div class="container mt-4">
+
+    <!-- Antraštė -->
+    <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
+        <h3 class="text-primary fw-bold mb-0">
+            <i class="bi bi-search"></i> Vairuotojo paieška
+        </h3>
+        <a asp-action="Index" class="btn btn-outline-secondary">
+            <i class="bi bi-arrow-left"></i> Atgal į sąrašą
+        </a>
+    </div>
+
+    <!-- Pranešimas -->
+    @if (TempData["Pranešimas"] != null)
+    {
+        <div class="alert alert-success alert-dismissible fade show mb-3">
+            @TempData["Pranešimas"]
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+    }
+
+    <!-- Paieškos forma -->
+    <div class="card shadow-sm border-0 mb-4">
+        <div class="card-body py-3">
+            <form asp-action="Search" method="post" class="d-flex gap-2 flex-wrap">
+                <input type="text" name="query" value="@query"
+                       class="form-control"
+                       style="max-width:400px;"
+                       placeholder="Vardas, pavardė arba tabelio Nr..."
+                       autofocus />
+                <button type="submit" class="btn btn-primary">
+                    <i class="bi bi-search"></i> Ieškoti
+                </button>
+            </form>
+        </div>
+    </div>
+
+    @if (atlikta)
+    {
+        @if (!Model.Any())
+        {
+            <div class="card text-center py-5">
+                <div class="card-body">
+                    <i class="bi bi-person-x display-4 text-muted d-block mb-3"></i>
+                    <div class="fw-bold fs-5 text-muted">
+                        Nerasta vairuotojo pagal "@query"
+                    </div>
+                </div>
+            </div>
+        }
+        else
+        {
+            <div class="card shadow-sm border-0">
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0">
+                        <thead class="table-light text-secondary text-uppercase small">
+                            <tr>
+                                <th class="ps-3">Vairuotojas</th>
+                                <th style="width:120px;">Tabelio Nr.</th>
+                                <th style="width:140px;">Telefonas</th>
+                                <th style="width:120px;">Maršrutas</th>
+                                <th style="width:160px;">Darbo laikas</th>
+                                <th style="width:130px;">Statusas</th>
+                                <th class="text-end pe-3" style="width:100px;">Veiksmai</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var item in Model)
+                            {
+                                <tr>
+                                    <td class="ps-3 fw-bold">
+                                        @item.DriverName
+                                    </td>
+                                    <td class="font-monospace small">
+                                        @(item.EmployeeNumber ?? "—")
+                                    </td>
+                                    <td class="font-monospace small">
+                                        @item.PhoneNumber
+                                    </td>
+                                    <td class="small">
+                                        @item.RouteNumber
+                                    </td>
+                                    <td class="small text-muted">
+                                        @item.WorkStart.ToString("yyyy-MM-dd HH:mm")
+                                    </td>
+                                    <td>
+                                        @switch (item.Status)
+                                        {
+                                            case SmsScheduler.Enums.ScheduleStatus.Sent:
+                                                <span class="badge rounded-pill bg-success-subtle text-success border border-success">
+                                                    <i class="bi bi-check2"></i> Išsiųsta
+                                                </span>
+                                                break;
+                                            case SmsScheduler.Enums.ScheduleStatus.Failed:
+                                                <span class="badge rounded-pill bg-danger-subtle text-danger border border-danger">
+                                                    <i class="bi bi-x-circle"></i> Klaida
+                                                </span>
+                                                break;
+                                            default:
+                                                <span class="badge rounded-pill bg-warning-subtle text-warning-emphasis border border-warning">
+                                                    <i class="bi bi-clock"></i> Laukia
+                                                </span>
+                                                break;
+                                        }
+                                    </td>
+                                    <td class="text-end pe-3">
+                                        @if (item.Status == SmsScheduler.Enums.ScheduleStatus.Pending ||
+                                             item.Status == SmsScheduler.Enums.ScheduleStatus.Failed)
+                                        {
+                                            <form asp-action="SendSmsFromSearch" method="post" class="d-inline">
+                                                <input type="hidden" name="id" value="@item.Id" />
+                                                <input type="hidden" name="query" value="@query" />
+                                                <button type="submit"
+                                                        class="btn btn-primary btn-sm rounded-pill px-3"
+                                                        title="Siųsti SMS">
+                                                    <i class="bi bi-send"></i> Siųsti
+                                                </button>
+                                            </form>
+                                        }
+                                        else
+                                        {
+                                            <span class="text-muted small">—</span>
+                                        }
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        }
+    }
+
+</div>
